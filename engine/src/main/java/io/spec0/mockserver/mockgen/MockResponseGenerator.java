@@ -81,7 +81,7 @@ public class MockResponseGenerator {
     if (node.has("content")) {
       JsonNode media = pickMediaType(node.get("content"));
       if (media == null) return null;
-      if (media.has("example")) return toJava(media.get("example"));
+      if (present(media, "example")) return toJava(media.get("example"));
       Object named = firstNamedExample(media.get("examples"));
       if (named != null) return named;
       return generate(media.get("schema"), refStack, depth + 1);
@@ -92,8 +92,8 @@ public class MockResponseGenerator {
 
   private Object generateFromSchema(JsonNode schema, Deque<String> refStack, int depth) {
     if (hasExample(schema)) return exampleOf(schema);
-    if (schema.has("default")) return toJava(schema.get("default"));
-    if (schema.has("const")) return toJava(schema.get("const"));
+    if (present(schema, "default")) return toJava(schema.get("default"));
+    if (present(schema, "const")) return toJava(schema.get("const"));
     JsonNode enumNode = schema.get("enum");
     if (enumNode != null && enumNode.isArray() && !enumNode.isEmpty()) {
       return toJava(enumNode.get(0));
@@ -223,14 +223,25 @@ public class MockResponseGenerator {
     return null;
   }
 
+  /**
+   * True when {@code field} is set to something other than JSON {@code null}. Parsers and
+   * serializers (swagger's own mapper among them) write {@code "default": null} and {@code
+   * "example": null} on every schema that has none, so a null has to mean "not set". Taking it
+   * literally turned every generated body into {@code null}.
+   */
+  private static boolean present(JsonNode node, String field) {
+    JsonNode value = node.get(field);
+    return value != null && !value.isNull() && !value.isMissingNode();
+  }
+
   private static boolean hasExample(JsonNode schema) {
-    if (schema.has("example")) return true;
+    if (present(schema, "example")) return true;
     JsonNode examples = schema.get("examples");
     return examples != null && examples.isArray() && !examples.isEmpty();
   }
 
   private static Object exampleOf(JsonNode schema) {
-    if (schema.has("example")) return toJava(schema.get("example"));
+    if (present(schema, "example")) return toJava(schema.get("example"));
     return toJava(schema.get("examples").get(0));
   }
 
